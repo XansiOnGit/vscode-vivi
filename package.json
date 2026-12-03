@@ -4,7 +4,7 @@
   "publisher": "JulianKylander",
   "repository": "https://github.com/jkylander/vscode-vivi",
   "description": "Vivi Script",
-  "version": "0.0.9",
+  "version": "1.0.1",
   "icon": "icons/vivi-dark.png",
   "engines": {
     "vscode": "^1.125.0"
@@ -41,6 +41,21 @@
         "path": "./syntaxes/vivi.tmLanguage.json"
       }
     ],
+    "commands": [
+      {
+        "command": "vivi.reloadLib",
+        "title": "Vivi: Rescan standard library"
+      }
+    ],
+    "semanticTokenTypes": [
+      { "id": "viviFunction", "description": "Vivi stdlib function" },
+      { "id": "viviMethod", "description": "Vivi stdlib #method" },
+      { "id": "viviConstant", "description": "Vivi stdlib constant" },
+      { "id": "viviVariable", "description": "Vivi stdlib variable" },
+      { "id": "viviType", "description": "Vivi stdlib struct/enum" },
+      { "id": "viviNamespace", "description": "Vivi import alias" },
+      { "id": "viviModule", "description": "Vivi module path" }
+    ],
     "configuration": {
       "title": "Vivi",
       "properties": {
@@ -49,18 +64,28 @@
           "items": {
             "type": "string"
           },
-          "vivi.warnMissingImports": {
-          "type": "boolean",
-          "default": true,
-          "description": "Warn when a library function is used without importing its module."
-        },
-          "vivi.autoImport": {
-          "type": "boolean",
-          "default": true,
-          "description": "Suggest functions from modules you have not imported yet, and add the #import line when picked."
-        },
           "default": [],
           "description": "Extra module names to offer when completing #import \"...\"."
+        },
+        "vivi.libPath": {
+          "type": "string",
+          "default": "",
+          "description": "Path to the Vivi lib directory. Empty = auto-detect."
+        },
+        "vivi.binaryPath": {
+          "type": "string",
+          "default": "",
+          "description": "Path to the vivi binary used for lib auto-detection. Empty = search PATH."
+        },
+        "vivi.requireImport": {
+          "type": "boolean",
+          "default": false,
+          "description": "Only color stdlib symbols whose module is #imported (the prelude is always colored)."
+        },
+        "vivi.warnMissingImports": {
+          "type": "boolean",
+          "default": true,
+          "description": "Warn when a stdlib function is used without importing its module."
         }
       }
     },
@@ -72,228 +97,131 @@
           "strings": true
         },
         "editor.suggest.snippetsPreventQuickSuggestions": false,
-        "editor.semanticHighlighting.enabled": false,
+        "editor.semanticHighlighting.enabled": true,
+        "editor.semanticTokenColorCustomizations": {
+          "enabled": true,
+          "rules": {
+            "viviFunction": { "foreground": "#61AFEF" },
+            "viviMethod": { "foreground": "#61AFEF", "fontStyle": "italic" },
+            "viviConstant": { "foreground": "#FFCB6B", "fontStyle": "bold" },
+            "viviVariable": { "foreground": "#7EC8E3" },
+            "viviType": { "foreground": "#4EC9B0", "fontStyle": "bold" },
+            "viviNamespace": { "foreground": "#FFD866", "fontStyle": "italic" },
+            "viviModule": { "foreground": "#FFD866", "fontStyle": "underline" }
+          }
+        },
         "editor.tokenColorCustomizations": {
           "textMateRules": [
             {
-              "scope": [
-                "comment",
-                "comment.line",
-                "comment.block"
-              ],
-              "settings": {
-                "foreground": "#7F848E",
-                "fontStyle": "italic"
-              }
+              "scope": ["comment", "comment.line", "comment.block"],
+              "settings": { "foreground": "#7F848E", "fontStyle": "italic" }
             },
             {
-              "scope": [
-                "keyword.control.directive.vivi",
-                "keyword.control.import.directive.vivi"
-              ],
-              "settings": {
-                "foreground": "#FF7AB2",
-                "fontStyle": "bold"
-              }
+              "scope": ["keyword.control.directive.vivi", "keyword.control.import.directive.vivi"],
+              "settings": { "foreground": "#FF7AB2", "fontStyle": "bold" }
             },
             {
-              "scope": [
-                "keyword.control.vivi",
-                "keyword.control.as.vivi"
-              ],
-              "settings": {
-                "foreground": "#C678DD"
-              }
+              "scope": ["keyword.control.directive.scope.vivi"],
+              "settings": { "foreground": "#FFA657", "fontStyle": "bold" }
             },
             {
-              "scope": [
-                "keyword.declaration.vivi"
-              ],
-              "settings": {
-                "foreground": "#C678DD",
-                "fontStyle": "bold"
-              }
+              "scope": ["storage.modifier.scope.vivi"],
+              "settings": { "foreground": "#FFA657", "fontStyle": "italic" }
             },
             {
-              "scope": [
-                "keyword.operator.word.vivi"
-              ],
-              "settings": {
-                "foreground": "#C678DD",
-                "fontStyle": "italic"
-              }
+              "scope": ["keyword.control.vivi", "keyword.control.as.vivi"],
+              "settings": { "foreground": "#C678DD" }
             },
             {
-              "scope": [
-                "entity.name.function.declaration.vivi"
-              ],
-              "settings": {
-                "foreground": "#FF9E3B",
-                "fontStyle": "bold"
-              }
+              "scope": ["keyword.declaration.vivi"],
+              "settings": { "foreground": "#C678DD", "fontStyle": "bold" }
             },
             {
-              "scope": [
-                "entity.name.function.call.vivi"
-              ],
-              "settings": {
-                "foreground": "#FFB86C"
-              }
+              "scope": ["keyword.operator.word.vivi"],
+              "settings": { "foreground": "#C678DD", "fontStyle": "italic" }
             },
             {
-              "scope": [
-                "entity.name.function.method.vivi"
-              ],
-              "settings": {
-                "foreground": "#F78C6C"
-              }
+              "scope": ["entity.name.function.declaration.vivi"],
+              "settings": { "foreground": "#FF9E3B", "fontStyle": "bold" }
             },
             {
-              "scope": [
-                "support.function.library.vivi"
-              ],
-              "settings": {
-                "foreground": "#61AFEF"
-              }
+              "scope": ["entity.name.function.call.vivi"],
+              "settings": { "foreground": "#FFB86C" }
             },
             {
-              "scope": [
-                "support.type.builtin.vivi"
-              ],
-              "settings": {
-                "foreground": "#E5C07B"
-              }
+              "scope": ["entity.name.function.method.vivi"],
+              "settings": { "foreground": "#F78C6C" }
             },
             {
-              "scope": [
-                "entity.name.type.vivi"
-              ],
-              "settings": {
-                "foreground": "#4EC9B0",
-                "fontStyle": "bold"
-              }
+              "scope": ["support.function.library.vivi"],
+              "settings": { "foreground": "#61AFEF" }
             },
             {
-              "scope": [
-                "entity.name.namespace.vivi"
-              ],
-              "settings": {
-                "foreground": "#FFD866",
-                "fontStyle": "italic"
-              }
+              "scope": ["support.type.builtin.vivi"],
+              "settings": { "foreground": "#E5C07B" }
             },
             {
-              "scope": [
-                "constant.language"
-              ],
-              "settings": {
-                "foreground": "#56B6C2",
-                "fontStyle": "bold"
-              }
+              "scope": ["entity.name.type.vivi"],
+              "settings": { "foreground": "#4EC9B0", "fontStyle": "bold" }
             },
             {
-              "scope": [
-                "constant.other.vivi",
-                "support.constant.math.vivi"
-              ],
-              "settings": {
-                "foreground": "#FFCB6B",
-                "fontStyle": "bold"
-              }
+              "scope": ["entity.name.namespace.vivi"],
+              "settings": { "foreground": "#FFD866", "fontStyle": "italic" }
             },
             {
-              "scope": [
-                "variable.other.enummember.vivi"
-              ],
-              "settings": {
-                "foreground": "#89DDFF"
-              }
+              "scope": ["constant.language"],
+              "settings": { "foreground": "#56B6C2", "fontStyle": "bold" }
             },
             {
-              "scope": [
-                "variable.language.self.vivi"
-              ],
-              "settings": {
-                "foreground": "#FF6188",
-                "fontStyle": "italic"
-              }
+              "scope": ["constant.other.vivi", "support.constant.math.vivi"],
+              "settings": { "foreground": "#FFCB6B", "fontStyle": "bold" }
             },
             {
-              "scope": [
-                "variable.other.property.vivi"
-              ],
-              "settings": {
-                "foreground": "#E06C75"
-              }
+              "scope": ["variable.other.enummember.vivi"],
+              "settings": { "foreground": "#89DDFF" }
             },
             {
-              "scope": [
-                "variable.other.interpolated.vivi"
-              ],
-              "settings": {
-                "foreground": "#E06C75"
-              }
+              "scope": ["variable.language.self.vivi"],
+              "settings": { "foreground": "#FF6188", "fontStyle": "italic" }
             },
             {
-              "scope": [
-                "constant.numeric"
-              ],
-              "settings": {
-                "foreground": "#D19A66"
-              }
+              "scope": ["variable.other.property.vivi"],
+              "settings": { "foreground": "#E06C75" }
             },
             {
-              "scope": [
-                "string.quoted.double.vivi",
-                "string.quoted.double.module.vivi"
-              ],
-              "settings": {
-                "foreground": "#98C379"
-              }
+              "scope": ["variable.other.interpolated.vivi"],
+              "settings": { "foreground": "#E06C75" }
             },
             {
-              "scope": [
-                "string.quoted.single.rune.vivi"
-              ],
-              "settings": {
-                "foreground": "#B5E890"
-              }
+              "scope": ["constant.numeric"],
+              "settings": { "foreground": "#D19A66" }
             },
             {
-              "scope": [
-                "constant.character.escape.vivi",
-                "constant.other.placeholder.vivi"
-              ],
-              "settings": {
-                "foreground": "#56B6C2"
-              }
+              "scope": ["string.quoted.double.vivi", "string.quoted.double.module.vivi"],
+              "settings": { "foreground": "#98C379" }
+            },
+            {
+              "scope": ["string.quoted.single.rune.vivi"],
+              "settings": { "foreground": "#B5E890" }
+            },
+            {
+              "scope": ["constant.character.escape.vivi", "constant.other.placeholder.vivi"],
+              "settings": { "foreground": "#56B6C2" }
             },
             {
               "scope": [
                 "punctuation.section.interpolation.begin.vivi",
                 "punctuation.section.interpolation.end.vivi"
               ],
-              "settings": {
-                "foreground": "#FF9E3B",
-                "fontStyle": "bold"
-              }
+              "settings": { "foreground": "#FF9E3B", "fontStyle": "bold" }
             },
             {
-              "scope": [
-                "keyword.operator.declaration.vivi"
-              ],
-              "settings": {
-                "foreground": "#FF9E3B",
-                "fontStyle": "bold"
-              }
+              "scope": ["keyword.operator.declaration.vivi"],
+              "settings": { "foreground": "#FF9E3B", "fontStyle": "bold" }
             },
             {
-              "scope": [
-                "keyword.operator"
-              ],
-              "settings": {
-                "foreground": "#89DDFF"
-              }
+              "scope": ["keyword.operator"],
+              "settings": { "foreground": "#89DDFF" }
             },
             {
               "scope": [
@@ -301,27 +229,15 @@
                 "punctuation.terminator.statement.vivi",
                 "punctuation.accessor.vivi"
               ],
-              "settings": {
-                "foreground": "#9AA5B1"
-              }
+              "settings": { "foreground": "#9AA5B1" }
             },
             {
-              "scope": [
-                "support.function.builtin.vivi"
-              ],
-              "settings": {
-                "foreground": "#B392F0",
-                "fontStyle": "italic"
-              }
+              "scope": ["support.function.builtin.vivi"],
+              "settings": { "foreground": "#B392F0", "fontStyle": "italic" }
             },
             {
-              "scope": [
-                "keyword.operator.ternary.vivi",
-                "keyword.operator.concat.vivi"
-              ],
-              "settings": {
-                "foreground": "#FF9E3B"
-              }
+              "scope": ["keyword.operator.ternary.vivi", "keyword.operator.concat.vivi"],
+              "settings": { "foreground": "#FF9E3B" }
             }
           ]
         }
