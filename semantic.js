@@ -93,6 +93,7 @@ function activateSemantic(context) {
     return analyze(doc.getText(), state.index, {
       requireImport: cfg().get('requireImport', false),
       resolveExtra: (name) => loadExtra(name, doc),
+      selfFile: doc.uri.scheme === 'file' ? doc.uri.fsPath : null,
     });
   }
 

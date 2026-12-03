@@ -328,6 +328,12 @@ function buildIndex(dir) {
   return { dir, modules };
 }
 
+function samePath(a, b) {
+  if (!a || !b) return false;
+  if (path.resolve(a) === path.resolve(b)) return true;
+  try { return fs.realpathSync(a) === fs.realpathSync(b); } catch { return false; }
+}
+
 const isPrelude = (id) => /(^|\/)_base$/.test(id);
 
 // Exact ids only ("core/strings"). No case-insensitive or basename guessing,
@@ -398,14 +404,16 @@ const KIND_TYPE = {
 /**
  * opts: {
  *   requireImport?: boolean,            // only COLOR symbols whose module is in scope
- *   resolveExtra?: (name) => module|null // non-stdlib modules (workspace files)
+ *   resolveExtra?: (name) => module|null, // non-stdlib modules (workspace files)
+ *   selfFile?: string                     // fs path of the document being analyzed
  * }
  * returns { tokens, unknownImports, missingImports }
  *   missingImports: a stdlib symbol is used but its module is not imported
  */
 function analyze(text, index, opts = {}) {
   const toks = lex(text);
-  const { imports } = scanSymbols(text, toks);
+  const { symbols: ownSymbols, imports } = scanSymbols(text, toks);
+  const ownMethods = new Set(ownSymbols.filter((x) => x.kind === 'method').map((x) => x.name));
   const tokens = [];
   const unknownImports = [];
   const missingImports = [];
@@ -424,6 +432,10 @@ function analyze(text, index, opts = {}) {
   const aliases = new Map();
 
   for (const m of index.modules.values()) if (isPrelude(m.id)) addScope(m);
+  // Editing a lib module itself: its own names are in scope, no import needed.
+  if (opts.selfFile) {
+    for (const m of index.modules.values()) if (samePath(m.file, opts.selfFile)) addScope(m);
+  }
   for (const imp of imports) {
     const m = lookup(imp.module);
     if (!m) { unknownImports.push(imp); continue; }
@@ -471,7 +483,7 @@ function analyze(text, index, opts = {}) {
         const v = visible.get(t.value);
         const ent = methods.get(t.value) || (v && v.sym.kind === 'function' ? v : null);
         if (ent && (inScope(ent) || !opts.requireImport)) tokens.push({ start: t.start, end: t.end, type: 'viviMethod' });
-        if (ent) note(ent, t);
+        if (ent && !ownMethods.has(t.value)) note(ent, t); // a #method you declare yourself needs no import
       }
       continue;
     }
